@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nigraan"
+version = "1.0.0"
+description = "Trace, test and guard AI agents: tracing, eval gates in CI and human approval for risky actions."
+readme = "../README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Muhammad Qasim", email = "qasimktk160@gmail.com" }]
+license = { text = "MIT" }
+dependencies = ["httpx>=0.27", "PyYAML>=6"]
+
+[project.scripts]
+nigraan = "nigraan.cli:main"
+
+[tool.setuptools]
+packages = ["nigraan"]

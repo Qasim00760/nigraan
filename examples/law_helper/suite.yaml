@@ -1,0 +1,15 @@
+suite: law-helper
+# The agent under test: Pakistan Law Helper, wrapped with Nigraan tracing (see adapter.py).
+setup: examples.law_helper.adapter:setup
+target: examples.law_helper.adapter:answer
+text_field: answer
+# Free-tier model limits: wait between questions.
+delay_seconds: 4
+# The judge is a different model family from the agent (Groq gpt-oss grades Gemini's answers).
+judge:
+  provider: groq
+  model: openai/gpt-oss-120b
+  threshold: 0.7
+default_checks:
+  - max_latency_ms: 30000
+cases_file: cases.jsonl

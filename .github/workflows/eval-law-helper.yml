@@ -1,0 +1,69 @@
+name: Eval - Pakistan Law Helper
+
+# Runs the Law Helper agent on 70 graded cases and sends traces and results to Nigraan.
+# The job fails (and blocks the merge) when the pass rate drops under the target or a case
+# that passed on main now fails.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["examples/law_helper/**", "sdk/**", ".github/workflows/eval-law-helper.yml"]
+  pull_request:
+    paths: ["examples/law_helper/**", "sdk/**"]
+  schedule:
+    - cron: "17 3 * * 1" # every Monday, to catch model or data drift
+
+concurrency:
+  group: eval-law-helper
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the agent under test
+        uses: actions/checkout@v4
+        with:
+          repository: Qasim00760/pakistan-law-helper
+          path: law-helper
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Cache the search model
+        uses: actions/cache@v4
+        with:
+          path: law-helper/models
+          key: law-helper-models-e5-small
+
+      - name: Install
+        run: |
+          pip install -r law-helper/requirements.txt
+          pip install -e sdk
+
+      - name: Build the eval cases
+        env:
+          LAW_HELPER_DIR: law-helper
+        run: python examples/law_helper/build_cases.py
+
+      - name: Run the eval suite
+        env:
+          LAW_HELPER_DIR: law-helper
+          NIGRAAN_URL: ${{ vars.NIGRAAN_URL }}
+          NIGRAAN_API_KEY: ${{ secrets.NIGRAAN_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: nigraan eval examples/law_helper/suite.yaml --out eval-report.json
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: law-helper-eval-report
+          path: eval-report.json
+          if-no-files-found: ignore
