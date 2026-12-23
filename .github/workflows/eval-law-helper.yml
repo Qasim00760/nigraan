@@ -43,8 +43,22 @@ jobs:
 
       - name: Install
         run: |
-          pip install -r law-helper/requirements.txt
+          # tokenizers 1.0 removed Tokenizer.enable_truncation, which the app's search uses
+          pip install -r law-helper/requirements.txt "tokenizers<1"
           pip install -e sdk
+
+      - name: Check that model keys are set
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ] && [ -z "$GROQ_API_KEY" ]; then
+            echo "::error::Add GEMINI_API_KEY or GROQ_API_KEY under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          if [ -z "$GROQ_API_KEY" ]; then
+            echo "::warning::GROQ_API_KEY is not set, so the LLM judge checks will fail."
+          fi
 
       - name: Build the eval cases
         env:
