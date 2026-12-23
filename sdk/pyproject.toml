@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "nigraan"
 version = "1.0.0"
 description = "Trace, test and guard AI agents: tracing, eval gates in CI and human approval for risky actions."
-readme = "../README.md"
+readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Muhammad Qasim", email = "qasimktk160@gmail.com" }]
 license = { text = "MIT" }
