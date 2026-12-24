@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy.engine import make_url
 
 
@@ -10,3 +11,32 @@ def test_password_placeholder_is_filled_and_encoded(monkeypatch):
     assert url.password == "p@ss/w#rd:%1"
     assert url.host == "pooler.example.com" and url.port == 6543
     assert url.drivername == "postgresql+psycopg"
+
+
+@pytest.mark.parametrize("raw", [
+    'DATABASE_URL="postgresql://u:pw@h.example.com:6543/postgres"',
+    "'postgresql://u:pw@h.example.com:6543/postgres' ",
+    "psql postgresql://u:pw@h.example.com:6543/postgres",
+])
+def test_copy_paste_slips_are_fixed(monkeypatch, raw):
+    from app.db import _database_url
+
+    monkeypatch.delenv("DATABASE_PASSWORD", raising=False)
+    monkeypatch.setenv("DATABASE_URL", raw)
+    assert _database_url() == "postgresql+psycopg://u:pw@h.example.com:6543/postgres"
+
+
+@pytest.mark.parametrize("raw,hint", [
+    ("", "empty"),
+    ("https://s3cret.supabase.co", "web address"),
+    ("s3cret-password", "no '://'"),
+    ("postgresql://", "not in the form"),
+])
+def test_bad_url_is_explained_without_leaking_it(monkeypatch, raw, hint):
+    from app.db import _database_url
+
+    monkeypatch.delenv("DATABASE_PASSWORD", raising=False)
+    monkeypatch.setenv("DATABASE_URL", raw)
+    with pytest.raises(RuntimeError) as err:
+        _database_url()
+    assert hint in str(err.value) and "s3cret" not in str(err.value)

@@ -3,12 +3,33 @@ import re
 from urllib.parse import quote
 
 from sqlalchemy import MetaData, create_engine, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import NullPool
 
 
+def _clean(url: str) -> str:
+    """Undo common copy-paste slips: a leading NAME= or psql, and quotes around the value."""
+    url = re.sub(r"^(?:DATABASE_URL\s*=|psql\s)\s*", "", url.strip())
+    return url.strip().strip("\"'").strip()
+
+
+def _explain(url: str) -> str:
+    """Say what is wrong with DATABASE_URL without ever printing any part of its value."""
+    if not url:
+        return "it is empty"
+    if url.startswith(("http://", "https://")):
+        return "it is a web address; copy the connection string from Supabase > Connect > Transaction pooler"
+    if "://" not in url:
+        return "it has no '://'; it must start with postgresql://"
+    if any(c.isspace() for c in url):
+        return "it contains a space or line break"
+    return "it is not in the form postgresql://user:password@host:port/database"
+
+
 def _database_url() -> str:
-    url = os.getenv("DATABASE_URL", "sqlite:///./nigraan.db").strip()
+    url = _clean(os.getenv("DATABASE_URL", "sqlite:///./nigraan.db"))
     # Supabase's copied URI holds a placeholder; the raw password can stay in its own variable.
     password = os.getenv("DATABASE_PASSWORD", "")
     if password:
@@ -19,6 +40,13 @@ def _database_url() -> str:
         url = "postgresql+psycopg://" + url[len("postgres://"):]
     elif url.startswith("postgresql://"):
         url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    try:
+        parsed = make_url(url)
+    except (ArgumentError, ValueError):
+        parsed = None
+    if parsed is None or not (parsed.drivername.startswith("sqlite") or parsed.drivername == "postgresql+psycopg"
+                              and parsed.host):
+        raise RuntimeError(f"DATABASE_URL is not usable: {_explain(url)}.") from None
     return url
 
 
