@@ -10,6 +10,9 @@ Everything below uses free plans: Supabase (Postgres), Vercel (API and dashboard
 
 Tables are created by the API on its first start.
 
+No free project left? Use the database of an existing project and set `DB_SCHEMA` to `nigraan`. All
+tables then live in their own schema, apart from the other app's tables.
+
 ## 2. Secrets you make up yourself
 
 - `ADMIN_TOKEN`: a long random string (32+ characters). Needed to approve or reject actions.
@@ -24,6 +27,7 @@ New Project, import this repository, **Root Directory** `backend`. Environment v
 | Name | Value |
 |---|---|
 | `DATABASE_URL` | the Supabase transaction pooler string |
+| `DB_SCHEMA` | `nigraan` (only when sharing a database) |
 | `ADMIN_TOKEN` | your admin token |
 | `SEED_PROJECT_SLUG` | `law-helper` |
 | `SEED_PROJECT_NAME` | `Pakistan Law Helper` |

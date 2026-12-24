@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app.db import Base, engine  # noqa: E402
+from app.db import Base, create_tables, engine  # noqa: E402
 from app.main import app  # noqa: E402
 
 ADMIN = {"X-Admin-Token": "test-admin"}
@@ -21,7 +21,7 @@ ADMIN = {"X-Admin-Token": "test-admin"}
 @pytest.fixture()
 def client():
     Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
+    create_tables()
     with TestClient(app) as c:
         yield c
 

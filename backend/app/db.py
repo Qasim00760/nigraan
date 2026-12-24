@@ -1,6 +1,7 @@
 import os
+import re
 
-from sqlalchemy import create_engine
+from sqlalchemy import MetaData, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import NullPool
 
@@ -34,8 +35,22 @@ else:
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 
+# Optional Postgres schema, so Nigraan can share a database with another app without
+# touching that app's tables. SQLite has no schemas, so it is ignored there.
+DB_SCHEMA = None if DATABASE_URL.startswith("sqlite") else (os.getenv("DB_SCHEMA", "").strip() or None)
+if DB_SCHEMA and not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", DB_SCHEMA):
+    raise RuntimeError("DB_SCHEMA may contain only lowercase letters, digits and underscores.")
+
+
 class Base(DeclarativeBase):
-    pass
+    metadata = MetaData(schema=DB_SCHEMA)
+
+
+def create_tables() -> None:
+    if DB_SCHEMA:
+        with engine.begin() as conn:
+            conn.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{DB_SCHEMA}"'))
+    Base.metadata.create_all(engine)
 
 
 def get_db():

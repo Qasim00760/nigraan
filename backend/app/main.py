@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
 from .auth import KEY_PREFIX, hash_key
-from .db import Base, SessionLocal, engine
+from .db import SessionLocal, create_tables
 from .models import Project
 from .routes import approvals, evals, projects, runs
 
@@ -37,7 +37,7 @@ def seed_project_from_env() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(engine)
+    create_tables()
     seed_project_from_env()
     yield
 
