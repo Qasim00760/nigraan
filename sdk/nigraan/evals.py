@@ -300,11 +300,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", help="write the full report as JSON to this file")
     p.add_argument("--offline", action="store_true", help="do not send anything to the Nigraan server")
     p.add_argument("--min-pass-rate", type=float, default=0.85, help="offline gate threshold (default 0.85)")
+    p.add_argument("--skip-judge", action="store_true",
+                   help="run only the exact checks (no judge quota used); implies --offline, as the result is not comparable")
     p.add_argument("--no-gate", action="store_true", help="always exit 0")
     args = p.parse_args(argv)
 
     sys.path.insert(0, os.getcwd())
     suite = load_suite(args.suite)
+    if args.skip_judge:
+        args.offline = True
+        for case in suite["cases"]:
+            case["checks"] = [c for c in case.get("checks", []) if "judge" not in c]
+        suite["default_checks"] = [c for c in suite.get("default_checks", []) if "judge" not in c]
     ng = Nigraan(environment="eval", enabled=False if args.offline else None)
     try:
         results, judge = run_suite(suite, ng, args.only)
