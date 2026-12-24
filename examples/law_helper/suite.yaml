@@ -3,8 +3,8 @@ suite: law-helper
 setup: examples.law_helper.adapter:setup
 target: examples.law_helper.adapter:answer
 text_field: answer
-# Free-tier model limits: wait between questions.
-delay_seconds: 4
+# Free-tier limits: Groq's judge allows only a few thousand tokens a minute, so go slowly.
+delay_seconds: 10
 # The judge is a different model family from the agent (Groq gpt-oss grades Gemini's answers).
 judge:
   provider: groq

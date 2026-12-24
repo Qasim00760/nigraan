@@ -22,7 +22,8 @@ def test_prices_match_by_prefix_and_never_guess():
     assert price_for("gemini/gemini-2.5-flash-lite") == (0.10, 0.40)
     assert price_for("groq/openai/gpt-oss-120b") == (0.33, 0.71)
     # an unknown lite model must not borrow the plain Flash price
-    assert price_for("gemini-3.5-flash-lite") is None
+    assert price_for("gemini-3.8-flash-lite") is None
+    assert price_for("gemini-3.5-flash-lite") == (0.30, 2.50)
     assert price_for("some-new-model") is None
     assert cost_usd("gemini-2.5-flash", 1_000_000, 1_000_000) == 2.80
 
