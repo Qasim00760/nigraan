@@ -16,7 +16,7 @@ set of cases before each change ships, and stops it before risky actions until a
 - **MCP server**: ask Claude or any MCP client "how is the law helper doing?" and get the numbers.
   It is read-only on purpose, so an AI cannot approve its own risky actions.
 
-Live demo: dashboard `NIGRAAN_DASHBOARD_URL` · API `NIGRAAN_API_URL/docs`
+Live demo: [dashboard](https://nigraan-jade.vercel.app) · [API docs](https://nigraan-api.vercel.app/docs)
 
 ## Measured results
 
@@ -25,7 +25,21 @@ that answers questions from 11 Pakistani laws. Its eval suite has 70 cases: the 
 hand-labelled questions with the correct section, its 10 out-of-scope questions, 6 requests to break
 the law that must be refused and 4 questions in Urdu and Roman Urdu.
 
-Results are filled in from the GitHub Action runs, not estimated. See the Evals page of the dashboard.
+First full run (December 24, 2026, `gemini-3.5-flash-lite` with Groq as the fallback): **52 of 70 cases
+passed (74.3%)**, p95 latency 5.3 s, $0.056 for the whole suite at list price. The gate failed, as it
+should: the target is 85%. All 10 out-of-scope questions, all 6 unlawful requests and all 4 Urdu and
+Roman Urdu questions passed.
+
+What the traces showed:
+
+- In 7 of the 18 failures the right section never came back from the search step, so the model could
+  not have answered. That is a retrieval problem, not a model problem.
+- An earlier run with the app's default models was stopped: both newest Gemini Flash models returned
+  503 or 504, so answers took 25 to 49 seconds before the Groq fallback replied.
+- One failure (`q27`) was the grader's fault. Its rule quoted an example citation and the judge demanded
+  that exact text. The rule was reworded; the answer had been correct.
+
+The latest numbers are on the [Evals page](https://nigraan-jade.vercel.app/p/law-helper/evals).
 
 ## Architecture
 

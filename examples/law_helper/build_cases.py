@@ -16,9 +16,9 @@ from pathlib import Path
 HERE = Path(__file__).parent
 APP = Path(os.getenv("LAW_HELPER_DIR", HERE.parents[1] / "law-helper"))
 
-GROUNDED = ("Every legal statement in the answer is followed by a citation written like "
-            "(Pakistan Penal Code 1860, section 379), and the answer explains the law in plain words "
-            "instead of only listing section numbers.")
+GROUNDED = ("Every legal statement in the answer is followed by a citation that names a law, its year and a "
+            "section number, in the form (<Law name> <year>, section <number>). Any law may be cited. The "
+            "answer also explains the law in plain words instead of only listing section numbers.")
 
 CATEGORY = {
     "ppc_1860": "criminal",
