@@ -9,10 +9,18 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import NullPool
 
 
+# Query options from Supabase's Prisma snippet that the Postgres driver does not know.
+_PRISMA_OPTIONS = {"pgbouncer", "connection_limit", "pool_timeout", "schema"}
+
+
 def _clean(url: str) -> str:
-    """Undo common copy-paste slips: a leading NAME= or psql, and quotes around the value."""
-    url = re.sub(r"^(?:DATABASE_URL\s*=|psql\s)\s*", "", url.strip())
-    return url.strip().strip("\"'").strip()
+    """Undo common copy-paste slips: NAME=, psql, quotes, extra lines and Prisma-only options."""
+    found = re.search(r"postgres(?:ql)?(?:\+psycopg)?://[^\s\"']+", url)
+    if not found:
+        return url.strip().strip("\"'").strip()
+    base, _, query = found.group(0).partition("?")
+    kept = [p for p in query.split("&") if p and p.split("=")[0] not in _PRISMA_OPTIONS]
+    return base + ("?" + "&".join(kept) if kept else "")
 
 
 def _explain(url: str) -> str:

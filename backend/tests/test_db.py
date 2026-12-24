@@ -17,6 +17,9 @@ def test_password_placeholder_is_filled_and_encoded(monkeypatch):
     'DATABASE_URL="postgresql://u:pw@h.example.com:6543/postgres"',
     "'postgresql://u:pw@h.example.com:6543/postgres' ",
     "psql postgresql://u:pw@h.example.com:6543/postgres",
+    'DATABASE_URL="postgresql://u:pw@h.example.com:6543/postgres?pgbouncer=true"',
+    '# pooled\nDATABASE_URL="postgresql://u:pw@h.example.com:6543/postgres?pgbouncer=true"\n\n'
+    '# direct\nDIRECT_URL="postgresql://u:pw@h.example.com:5432/postgres"',
 ])
 def test_copy_paste_slips_are_fixed(monkeypatch, raw):
     from app.db import _database_url
@@ -40,3 +43,11 @@ def test_bad_url_is_explained_without_leaking_it(monkeypatch, raw, hint):
     with pytest.raises(RuntimeError) as err:
         _database_url()
     assert hint in str(err.value) and "s3cret" not in str(err.value)
+
+
+def test_real_driver_options_are_kept(monkeypatch):
+    from app.db import _database_url
+
+    monkeypatch.delenv("DATABASE_PASSWORD", raising=False)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:pw@h.example.com:6543/postgres?pgbouncer=true&sslmode=require")
+    assert _database_url().endswith("/postgres?sslmode=require")
