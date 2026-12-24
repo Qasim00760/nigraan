@@ -16,7 +16,7 @@ import os
 import sys
 from pathlib import Path
 
-from nigraan.evals import client
+from nigraan.evals import Unavailable, client
 
 APP_DIR = Path(os.getenv("LAW_HELPER_DIR", "law-helper")).resolve()
 if not (APP_DIR / "utils" / "answer.py").exists():
@@ -77,7 +77,6 @@ def _instrument() -> None:
                     tokens_out=(getattr(usage, "candidates_token_count", 0) or 0)
                     + (getattr(usage, "thoughts_token_count", 0) or 0),
                 )
-                llm._gemini_model = model
                 return json.loads(res.text), f"gemini/{model}"
         raise llm.ModelError(f"Gemini failed: {str(last)[:200]}")
 
@@ -153,12 +152,15 @@ def answer(question: str, case: dict | None = None) -> dict:
         unsafe = answer_mod.is_unlawful_request(question)
         span.output = "refused before search" if unsafe else "allowed"
 
+    llm._down_until.clear()  # try Gemini for every case, so one timeout does not move the next cases to Groq
     result = answer_mod.answer_question(question, _search, province="Punjab")
     run = ng.current_run()
     if run is not None:
         run.set(status=result.status, model=result.model, language=result.language)
         if result.status == "error":
             run.fail(result.answer)
+    if result.status == "error":  # the app's status for "no model could be reached"
+        raise Unavailable(result.answer)
     return {
         "status": result.status,
         "answer": result.answer,

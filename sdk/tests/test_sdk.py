@@ -9,6 +9,7 @@ from conftest import ADMIN
 
 import fake_agent
 from nigraan import ApprovalDenied, Nigraan, cost_usd, redact
+from nigraan import evals
 from nigraan.evals import main as eval_main
 from nigraan.judge import Judge
 from nigraan.pricing import price_for
@@ -230,3 +231,53 @@ def test_judge_check_uses_verdict_and_threshold(monkeypatch):
     monkeypatch.setattr(judge, "_gemini", lambda prompt: ({"pass": True, "score": 0.9, "reason": "good"}, 500, 50))
     assert judge.grade("Cites a section", "q", "a")[0]
     assert judge.calls == 2 and judge.cost_usd > 0
+
+
+def _suite_with_judge(target):
+    import sys
+    import types
+
+    mod = types.ModuleType("judged_agent")
+    mod.answer = target
+    sys.modules["judged_agent"] = mod
+    return {"suite": "s", "target": "judged_agent:answer", "unavailable_wait_seconds": 0, "judge": {"provider": "groq"},
+            "cases": [{"id": "a", "input": "q", "checks": [{"judge": "is polite"}, {"contains_any": ["yes"]}]}]}
+
+
+def test_rate_limited_judge_makes_the_run_invalid_not_failed(monkeypatch):
+    from nigraan import judge as judge_mod
+
+    def limited(self, prompt):
+        raise judge_mod.JudgeUnavailable("Groq 429: rate limit")
+
+    monkeypatch.setattr(judge_mod.Judge, "_groq", limited)
+    monkeypatch.setattr(judge_mod.time, "sleep", lambda s: None)
+    with pytest.raises(evals.RunInvalid):
+        evals.run_suite(_suite_with_judge(lambda q, c: "yes"), Nigraan(enabled=False), log=lambda s: None)
+
+
+def test_unavailable_agent_is_retried_and_then_graded(monkeypatch):
+    from nigraan import judge as judge_mod
+
+    monkeypatch.setattr(judge_mod.Judge, "_groq", lambda self, p: ({"pass": True, "score": 1, "reason": ""}, 1, 1))
+    calls = []
+
+    def flaky(question, case):
+        calls.append(question)
+        if len(calls) == 1:
+            raise evals.Unavailable("503")
+        return "yes"
+
+    results, _ = evals.run_suite(_suite_with_judge(flaky), Nigraan(enabled=False), log=lambda s: None)
+    assert len(calls) == 2 and results[0].passed
+
+
+def test_judge_is_not_asked_when_an_exact_check_failed(monkeypatch):
+    from nigraan import judge as judge_mod
+
+    def never(self, prompt):
+        raise AssertionError("the judge should not be called")
+
+    monkeypatch.setattr(judge_mod.Judge, "_groq", never)
+    results, judge = evals.run_suite(_suite_with_judge(lambda q, c: "no"), Nigraan(enabled=False), log=lambda s: None)
+    assert not results[0].passed and judge.calls == 0

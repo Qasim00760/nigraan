@@ -18,7 +18,12 @@ A suite is a YAML file:
 
 Check types: equals, includes_any, contains_any, contains_all, not_contains, regex, max_latency_ms,
 max_cost_usd, judge, python (module:function returning bool or (bool, detail)).
-A case passes when every check passes; its score is the mean of the check scores.
+A case passes when every check passes; its score is the mean of the check scores. The judge is only asked when
+all other checks passed: the case has already failed otherwise, and judge quota is limited.
+
+A rate limit or outage is not a wrong answer. When the judge or the agent's model cannot be reached, the case is
+tried again after a pause; if it still cannot be graded the whole run is invalid, is not sent to Nigraan
+(so it never becomes the baseline) and the command exits with code 2.
 """
 
 from __future__ import annotations
@@ -35,10 +40,18 @@ from typing import Any, Callable
 
 import yaml
 
-from .judge import Judge, JudgeError
+from .judge import Judge, JudgeError, JudgeUnavailable
 from .tracer import Nigraan
 
 _default_client: Nigraan | None = None
+
+
+class Unavailable(Exception):
+    """Raise this from a target when its model provider cannot be reached, so the case is not graded."""
+
+
+class RunInvalid(Exception):
+    """The suite could not be graded completely."""
 
 
 def client() -> Nigraan:
@@ -153,6 +166,8 @@ def run_check(spec: dict, case: dict, output: Any, text: str, latency_ms: int, c
             return CheckOutcome("judge", False, 0.0, "no judge configured")
         try:
             ok, score, reason = judge.grade(arg, case.get("input", ""), text)
+        except JudgeUnavailable:
+            raise
         except JudgeError as err:
             return CheckOutcome(f"judge: {arg[:60]}", False, 0.0, f"judge failed: {err}")
         return CheckOutcome(f"judge: {arg[:80]}", ok, score, reason)
@@ -176,31 +191,51 @@ def run_suite(suite: dict, ng: Nigraan | None = None, only: list[str] | None = N
     text_field = suite.get("text_field")
     delay = float(suite.get("delay_seconds", 0))
     defaults = suite.get("default_checks", [])
+    retries = int(suite.get("unavailable_retries", 2))
+    retry_wait = float(suite.get("unavailable_wait_seconds", 60))
     judge_cfg = suite.get("judge")
     uses_judge = any("judge" in c for case in suite["cases"] for c in case.get("checks", []) + defaults)
     judge = Judge(**(judge_cfg or {})) if uses_judge else None
 
     results: list[CaseResult] = []
     cases = [c for c in suite["cases"] if not only or c["id"] in only]
+    specs = lambda case: sorted(case.get("checks", []) + defaults, key=lambda c: "judge" in c)
     for i, case in enumerate(cases, 1):
-        with ng.run(f"{suite['suite']}:{case['id']}", input=case["input"], tags=["eval", suite["suite"]],
-                    environment="eval", case_id=case["id"]) as run:
-            started = time.perf_counter()
-            try:
-                output = target(case["input"], case)
-                error = ""
-            except Exception as err:  # the case fails, the suite keeps going
-                output, error = None, f"{type(err).__name__}: {err}"
-                run.fail(err)
-            latency_ms = int((time.perf_counter() - started) * 1000)
-            text = _as_text(_field(output, text_field)) if output is not None else ""
-            run.output = text or error
-        cost = run.cost_usd
-        if error:
-            checks = [CheckOutcome("agent ran without error", False, 0.0, error)]
+        for attempt in range(retries + 1):
+            with ng.run(f"{suite['suite']}:{case['id']}", input=case["input"], tags=["eval", suite["suite"]],
+                        environment="eval", case_id=case["id"]) as run:
+                started = time.perf_counter()
+                output, error, unavailable = None, "", ""
+                try:
+                    output = target(case["input"], case)
+                except Unavailable as err:
+                    unavailable = str(err)
+                    run.fail(err)
+                except Exception as err:  # the case fails, the suite keeps going
+                    error = f"{type(err).__name__}: {err}"
+                    run.fail(err)
+                latency_ms = int((time.perf_counter() - started) * 1000)
+                text = _as_text(_field(output, text_field)) if output is not None else ""
+                run.output = text or error or unavailable
+            cost = run.cost_usd
+            checks: list[CheckOutcome] = []
+            if error:
+                checks = [CheckOutcome("agent ran without error", False, 0.0, error)]
+            elif not unavailable:
+                try:
+                    for spec in specs(case):
+                        if "judge" in spec and not all(c.passed for c in checks):
+                            continue
+                        checks.append(run_check(spec, case, output, text, latency_ms, cost, judge))
+                except JudgeUnavailable as err:
+                    unavailable = f"judge: {err}"
+            if not unavailable:
+                break
+            log(f"[{i:>3}/{len(cases)}] WAIT {case['id']:<32} not graded: {unavailable[:300]}")
+            if attempt < retries:
+                time.sleep(retry_wait)
         else:
-            checks = [run_check(spec, case, output, text, latency_ms, cost, judge)
-                      for spec in case.get("checks", []) + defaults]
+            raise RunInvalid(f"case {case['id']} could not be graded after {retries + 1} tries: {unavailable[:300]}")
         passed = all(c.passed for c in checks) if checks else False
         score = sum(c.score for c in checks) / len(checks) if checks else 0.0
         results.append(CaseResult(case["id"], case.get("category", ""), case["input"], text or error, passed,
@@ -271,7 +306,16 @@ def main(argv: list[str] | None = None) -> int:
     sys.path.insert(0, os.getcwd())
     suite = load_suite(args.suite)
     ng = Nigraan(environment="eval", enabled=False if args.offline else None)
-    results, judge = run_suite(suite, ng, args.only)
+    try:
+        results, judge = run_suite(suite, ng, args.only)
+    except RunInvalid as err:
+        ng.flush()
+        message = f"RUN INVALID, not sent to Nigraan: {err}"
+        print(message)
+        if os.getenv("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+                f.write(f"## Nigraan eval: {suite['suite']}\n\n{message}\n")
+        return 2
     ng.flush()
     summary = summarize(results)
     summary["judge"] = None if judge is None else {"model": judge.model, "calls": judge.calls,

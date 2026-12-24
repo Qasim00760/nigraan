@@ -134,6 +134,10 @@ of the same suite on `main` and lists regressions (passed before, fail now) and 
 fails on any regression or when the pass rate is under the agent's target (85% by default). In GitHub
 Actions the result is also written to the job summary.
 
+A rate limit or an outage is not a wrong answer. If the judge or the agent's model cannot be reached, the case is
+tried again after a pause (`unavailable_retries`, `unavailable_wait_seconds`). If it still cannot be graded, the
+run is marked invalid and is not sent, so it never becomes the baseline (exit code 2).
+
 ## Human approval
 
 ```python

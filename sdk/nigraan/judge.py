@@ -35,6 +35,15 @@ class JudgeError(Exception):
     pass
 
 
+class JudgeUnavailable(JudgeError):
+    """The judge could not be reached (rate limit, outage, network). This says nothing about the answer."""
+
+
+def _raise_for(provider: str, r: httpx.Response) -> None:
+    kind = JudgeUnavailable if r.status_code == 429 or r.status_code >= 500 else JudgeError
+    raise kind(f"{provider} {r.status_code}: {r.text[:300]}")
+
+
 class Judge:
     def __init__(self, provider: str | None = None, model: str | None = None, threshold: float = 0.7):
         self.provider = provider or ("gemini" if os.getenv("GEMINI_API_KEY") else "groq")
@@ -60,7 +69,7 @@ class Judge:
         }
         r = httpx.post(url, params={"key": key}, json=body, timeout=60)
         if r.status_code != 200:
-            raise JudgeError(f"Gemini {r.status_code}: {r.text[:200]}")
+            _raise_for("Gemini", r)
         data = r.json()
         text = data["candidates"][0]["content"]["parts"][0]["text"]
         usage = data.get("usageMetadata", {})
@@ -79,7 +88,7 @@ class Judge:
         r = httpx.post("https://api.groq.com/openai/v1/chat/completions",
                        headers={"Authorization": f"Bearer {key}"}, json=body, timeout=60)
         if r.status_code != 200:
-            raise JudgeError(f"Groq {r.status_code}: {r.text[:200]}")
+            _raise_for("Groq", r)
         data = r.json()
         usage = data.get("usage", {})
         return (json.loads(data["choices"][0]["message"]["content"]),
@@ -96,6 +105,8 @@ class Judge:
                 last = err
                 time.sleep(5 * 2 ** attempt if "429" in str(err) or "503" in str(err) else 2)
         else:
+            if isinstance(last, (JudgeUnavailable, httpx.HTTPError)):
+                raise JudgeUnavailable(str(last))
             raise JudgeError(str(last))
         self.calls += 1
         self.cost_usd += cost_usd(self.model, tin, tout) or 0.0
