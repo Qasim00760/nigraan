@@ -39,7 +39,18 @@ What the traces showed:
 - One failure (`q27`) was the grader's fault. Its rule quoted an example citation and the judge demanded
   that exact text. The rule was reworded; the answer had been correct.
 
-The latest numbers are on the [Evals page](https://nigraan-jade.vercel.app/p/law-helper/evals).
+What changed after that: the app's search was rebuilt around everyday questions written for every section. On 30
+new questions never used to choose its settings, the right section was in the top 5 for 28, up from 16. On the same
+70 cases, counting only the exact checks (right status, right section cited):
+
+| | First run | After the search fix |
+|---|---|---|
+| Exact checks passed | 59 / 70 (84.3%) | **66 / 70 (94.3%)** |
+| Every check, LLM judge included | 52 / 70 (74.3%) | not measured yet (daily judge quota used up) |
+
+Still failing: `q07`, `q08`, `q37`, `q43`.
+
+The latest full runs are on the [Evals page](https://nigraan-jade.vercel.app/p/law-helper/evals).
 
 ## Architecture
 
