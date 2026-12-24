@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from .auth import KEY_PREFIX, hash_key
 from .db import SessionLocal, create_tables
@@ -32,7 +33,10 @@ def seed_project_from_env() -> None:
             project.api_key_hash = hash_key(key)
             project.name = os.getenv("SEED_PROJECT_NAME", project.name)
             project.description = os.getenv("SEED_PROJECT_DESCRIPTION", project.description)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()  # another copy of the API created the project at the same moment
 
 
 @asynccontextmanager

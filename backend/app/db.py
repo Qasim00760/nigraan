@@ -88,10 +88,14 @@ class Base(DeclarativeBase):
 
 
 def create_tables() -> None:
-    if DB_SCHEMA:
-        with engine.begin() as conn:
-            conn.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{DB_SCHEMA}"'))
-    Base.metadata.create_all(engine)
+    with engine.begin() as conn:
+        if engine.dialect.name == "postgresql":
+            # Several serverless copies can cold start at once. The lock lets one create the
+            # tables while the others wait; it is released when this transaction ends.
+            conn.execute(text("SELECT pg_advisory_xact_lock(724205118)"))
+            if DB_SCHEMA:
+                conn.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{DB_SCHEMA}"'))
+        Base.metadata.create_all(conn)
 
 
 def get_db():
