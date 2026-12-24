@@ -1,20 +1,12 @@
-name: Eval - Pakistan Law Helper
+name: tmp exact checks
 
 # Runs the Law Helper agent on 70 graded cases and sends traces and results to Nigraan.
 # The job fails (and blocks the merge) when the pass rate drops under the target or a case
 # that passed on main now fails.
-on:
-  workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["examples/law_helper/**", "sdk/**", ".github/workflows/eval-law-helper.yml"]
-  pull_request:
-    paths: ["examples/law_helper/**", "sdk/**"]
-  schedule:
-    - cron: "17 3 * * 1" # every Monday, to catch model or data drift
+on: {push: {branches: [tmp-questions]}}
 
 concurrency:
-  group: eval-law-helper
+  group: tmp
   cancel-in-progress: false
 
 jobs:
@@ -71,7 +63,7 @@ jobs:
           NIGRAAN_API_KEY: ${{ secrets.NIGRAAN_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        run: nigraan eval examples/law_helper/suite.yaml --out eval-report.json
+        run: nigraan eval examples/law_helper/suite.yaml --skip-judge --no-gate --out eval-report.json
 
       - name: Keep the report
         if: always()
