@@ -1,5 +1,6 @@
 import os
 import re
+from urllib.parse import quote
 
 from sqlalchemy import MetaData, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
@@ -7,7 +8,11 @@ from sqlalchemy.pool import NullPool
 
 
 def _database_url() -> str:
-    url = os.getenv("DATABASE_URL", "sqlite:///./nigraan.db")
+    url = os.getenv("DATABASE_URL", "sqlite:///./nigraan.db").strip()
+    # Supabase's copied URI holds a placeholder; the raw password can stay in its own variable.
+    password = os.getenv("DATABASE_PASSWORD", "")
+    if password:
+        url = url.replace("[YOUR-PASSWORD]", quote(password, safe=""))
     # Supabase and Heroku style URLs use "postgres://" or "postgresql://".
     # SQLAlchemy needs the driver name to pick psycopg 3.
     if url.startswith("postgres://"):

@@ -5,8 +5,8 @@ Everything below uses free plans: Supabase (Postgres), Vercel (API and dashboard
 ## 1. Database: Supabase
 
 1. Create a project (region close to you, for example Singapore). Keep the database password somewhere safe.
-2. Open **Connect** and copy the **Transaction pooler** connection string (port `6543`). Put your password
-   in place of `[YOUR-PASSWORD]`. This is `DATABASE_URL`.
+2. Open **Connect** and copy the **Transaction pooler** connection string (port `6543`). This is
+   `DATABASE_URL`; leave `[YOUR-PASSWORD]` in it as it is.
 
 Tables are created by the API on its first start.
 
@@ -26,7 +26,8 @@ New Project, import this repository, **Root Directory** `backend`. Environment v
 
 | Name | Value |
 |---|---|
-| `DATABASE_URL` | the Supabase transaction pooler string |
+| `DATABASE_URL` | the Supabase transaction pooler string, placeholder included |
+| `DATABASE_PASSWORD` | the database password |
 | `DB_SCHEMA` | `nigraan` (only when sharing a database) |
 | `ADMIN_TOKEN` | your admin token |
 | `SEED_PROJECT_SLUG` | `law-helper` |
