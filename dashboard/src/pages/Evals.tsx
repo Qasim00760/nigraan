@@ -33,7 +33,7 @@ export default function Evals({ slug }: { slug: string }) {
                 <XAxis dataKey="label" fontSize={11} tickLine={false} />
                 <YAxis domain={[0, 1]} tickFormatter={(v) => pct(v, 0)} width={44} fontSize={12} />
                 <Tooltip formatter={(v) => pct(Number(v))} />
-                <ReferenceLine y={target} stroke="#ef4444" strokeDasharray="4 4" label={{ value: `target ${pct(target, 0)}`, fontSize: 11, fill: "#ef4444", position: "insideBottomRight" }} />
+                <ReferenceLine y={target} stroke="#ef4444" strokeDasharray="4 4" label={{ value: `target ${pct(target, 0)}`, fontSize: 11, fill: "#ef4444", position: "insideBottomLeft", dy: 14 }} />
                 <Line type="monotone" dataKey="pass" name="Pass rate" stroke="#10b981" strokeWidth={2} />
               </LineChart>
             </ResponsiveContainer>
