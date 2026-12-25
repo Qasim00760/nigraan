@@ -3,7 +3,8 @@ suite: law-helper
 setup: examples.law_helper.adapter:setup
 target: examples.law_helper.adapter:answer
 text_field: answer
-# Free-tier limits: Groq's judge allows only a few thousand tokens a minute, so go slowly.
+# Free-tier limits: Groq's judge allows only a few thousand tokens a minute and 100 requests a day,
+# so go slowly and run the full suite at most once a day (--skip-judge has no such limit).
 delay_seconds: 10
 # The judge is a different model family from the agent (Groq gpt-oss grades Gemini's answers).
 judge:
