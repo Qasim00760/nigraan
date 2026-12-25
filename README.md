@@ -40,15 +40,22 @@ What the traces showed:
   that exact text. The rule was reworded; the answer had been correct.
 
 What changed after that: the app's search was rebuilt around everyday questions written for every section. On 30
-new questions never used to choose its settings, the right section was in the top 5 for 28, up from 16. On the same
-70 cases, counting only the exact checks (right status, right section cited):
+new questions never used to choose its settings, the right section was in the top 5 for 28, up from 16. The traces
+also exposed two smaller faults: sections named in a heading ("offences defined in Sections 161 and 165") were not
+sent to the model, and the citation check rejected a correct answer that repeated a number from the law text.
 
-| | First run | After the search fix |
+Same 70 cases, one full run each:
+
+| | December 24, 2026 | December 25, 2026 |
 |---|---|---|
-| Exact checks passed | 59 / 70 (84.3%) | **66 / 70 (94.3%)** |
-| Every check, LLM judge included | 52 / 70 (74.3%) | not measured yet (daily judge quota used up) |
+| Cases passed, every check | 52 / 70 (74.3%) | **65 / 70 (92.9%)** |
+| Exact checks only (right status, right section cited) | 59 / 70 (84.3%) | **68 / 70 (97.1%)** |
+| p95 latency | 5.3 s | 5.0 s |
+| Gate (target 85%, no regressions) | failed | **passed** |
 
-Still failing: `q07`, `q08`, `q37`, `q43`.
+One of the 13 extra passes (`q27`) comes from the corrected grading rule, not from the app. Still failing: `q07` and
+`q37` (the app says the laws do not cover the question) and `q05`, `q18` and `q41` (the judge found statements
+without a citation in the required form).
 
 The latest full runs are on the [Evals page](https://nigraan-jade.vercel.app/p/law-helper/evals).
 
